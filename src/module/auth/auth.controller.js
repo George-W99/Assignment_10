@@ -1,14 +1,16 @@
 import { Router } from "express";
-import { getRefreshToken, GetUserData, Login, signUp } from "./auth.service.js";
+import { getRefreshToken, Login, signUp, verifyAccount } from "./auth.service.js";
 import { auth } from "../../common/middleware/auth/auth.js";
+import { valdation } from "../../common/middleware/validation.js";
+import { loginSchema, signupSchema } from "./auth.validation.js";
 
 const router = Router();
 
-router.post("/signup", signUp);
+router.post("/signup", valdation(signupSchema), signUp);
 
-router.post("/login", Login);
+router.post("/login", valdation(loginSchema), Login);
 
-router.get("/get-user-data", auth, GetUserData);
+router.post('/verify-account',verifyAccount)
 
 router.get("/get-refreshToken", getRefreshToken);
 

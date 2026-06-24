@@ -7,12 +7,14 @@ import {
   verifyData,
 } from "../../common/middleware/security/encrypt.js";
 import {
+  BadRequestError,
   errorConflit,
   errorNotFound,
   errorResponse,
   errorUnauthorized,
 } from "../../common/response/error.response.js";
 import { SuccessResponse } from "../../common/response/success.response.js";
+import { sendEmail } from "../../common/utils/sendEmail.js";
 import { UserModel } from "../../database/model/user.model.js";
 
 export const signUp = async (req, res) => {
@@ -22,11 +24,13 @@ export const signUp = async (req, res) => {
     return errorConflit({ message: "User already Exist" });
   }
   let encryptedPass = await hashData(password);
+  const otp = Math.floor(100000 + Math.random() * 900000);
   let addUser = await UserModel.insertOne({
     name,
     email,
     password: encryptedPass,
     uniqueAccName,
+    otp: otp,
   });
   addUser
     ? SuccessResponse({
@@ -35,6 +39,28 @@ export const signUp = async (req, res) => {
         data: addUser,
       })
     : errorResponse({ status: 400, message: "Error" });
+
+  await sendEmail({
+    to: email,
+    subject: "Verify your account",
+    html: `<h1> Verify/${uniqueAccName} verify your acc,your otp is ${otp} </h1>`,
+  });
+};
+
+export const verifyAccount = async (req, res) => {
+  let { email, otp } = req.body;
+  let user = await UserModel.findOne({ email });
+  if (user.otp != otp) {
+    return BadRequestError({ message: "Invalid OTP" });
+  }
+  user.isVerified = true;
+  await user.save();
+  return SuccessResponse({
+    res,
+    message: "User verifed Successfully",
+    status: 200,
+    data: user,
+  });
 };
 
 export const Login = async (req, res) => {
@@ -55,16 +81,8 @@ export const Login = async (req, res) => {
     res,
     message: "Login Successful",
     status: 200,
-    data: { user, Access_Token, Refresh_Token},
+    data: { user, Access_Token, Refresh_Token },
   });
-};
-
-export const GetUserData = async (req, res) => {
-  let userData = await UserModel.findById(req.user);
-  if (!userData) {
-    return errorNotFound({ message: "User Not Found" });
-  }
-  return SuccessResponse({ res, message: "User Data", data: userData });
 };
 
 export const getRefreshToken = async (req, res) => {
